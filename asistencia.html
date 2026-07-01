@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sistema de Asistencia</title>
+    <!-- Face API.js para reconocimiento facial -->
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 1.8rem;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 25px;
+            font-size: 0.9rem;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 12px;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: #fff;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            background: #00d4ff;
+            color: #1a1a2e;
+            font-weight: bold;
+        }
+        
+        .section {
+            display: none;
+        }
+        
+        .section.active {
+            display: block;
+        }
+        
+        /* Camera Section */
+        .camera-container {
+            position: relative;
+            width: 100%;
+            height: 350px;
+            background: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Espejo */
+        }
+        
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transform: scaleX(-1);
+        }
+        
+        .face-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 200px;
+            height: 250px;
+            border: 3px dashed #00d4ff;
+            border-radius: 50% 50% 45% 45%;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+            pointer-events: none;
+        }
+        
+        .face-overlay.detected {
+            border-color: #00ff88;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.5);
+        }
+        
+        .status-badge {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        
+        .status-badge.scanning {
+            background: rgba(255, 193, 7, 0.9);
+            color: #000;
+        }
+        
+        .status-badge.detected {
+            background: rgba(0, 255, 136, 0.9);
+            color: #000;
+        }
+        
+        .status-badge.error {
+            background: rgba(244, 67, 54, 0.9);
+            color: #fff;
+        }
+        
+        /* Forms */
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 14px;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 1rem;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background: #00d4ff;
+            border: none;
+            border-radius: 10px;
+            color: #1a1a2e;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.3s;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn-secondary {
+            background: #e94560;
+            color: #fff;
+        }
+        
+        .btn-success {
+            background: #00ff88;
+            color: #1a1a2e;
+        }
+        
+        /* Employee List */
+        .employee-card {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .employee-photo {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid #00d4ff;
+        }
+        
+        .employee-info {
+            flex: 1;
+        }
+        
+        .employee-info h4 {
+            color: #00d4ff;
+            margin-bottom: 3px;
+        }
+        
+        .employee-info p {
+            color: #888;
+            font-size: 0.85rem;
+        }
+        
+        .employee-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn-icon {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+        
+        .btn-edit { background: #ffc107; }
+        .btn-delete { background: #ff4444; color: #fff; }
+        
+        /* Attendance Log */
+        .log-entry {
+            background: rgba(255,255,255,0.05);
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            border-left: 4px solid #00ff88;
+        }
+        
+        .log-entry.exit {
+            border-left-color: #ff4444;
+        }
+        
+        .log-time {
+            font-size: 0.8rem;
+            color: #888;
+        }
+        
+        .log-name {
+            font-weight: bold;
+            color: #00d4ff;
+        }
+        
+        .log-type {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            margin-left: 10px;
+        }
+        
+        .log-type.entry {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+        }
+        
+        .log-type.exit {
+            background: rgba(255, 68, 68, 0.2);
+            color: #ff4444;
+        }
+        
+        /* PIN Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: #1a1a2e;
+            padding: 25px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 350px;
+            text-align: center;
+        }
+        
+        .pin-display {
+            font-size: 2rem;
+            letter-spacing: 10px;
+            margin: 20px 0;
+            color: #00d4ff;
+        }
+        
+        .pin-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .pin-btn {
+            padding: 20px;
+            font-size: 1.3rem;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            cursor: pointer;
+        }
+        
+        .pin-btn:active {
+            background: #00d4ff;
+            color: #1a1a2e;
+        }
+        
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>👤 Sistema de Asistencia</h1>
+        <p class="subtitle">Reconocimiento Facial + PIN</p>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="showSection('check')">✅ Checar</button>
+            <button class="tab" onclick="showSection('register')">📝 Registrar</button>
+            <button class="tab" onclick="showSection('employees')">👥 Empleados</button>
+            <button class="tab" onclick="showSection('logs')">📊 Registros</button>
+        </div>
+        
+        <!-- CHECK IN/OUT SECTION -->
+        <div id="check-section" class="section active">
+            <div class="camera-container">
+                <video id="video" autoplay playsinline muted></video>
+                <canvas id="canvas"></canvas>
+                <div class="face-overlay" id="faceOverlay"></div>
+                <div class="status-badge scanning" id="statusBadge">Buscando rostro...</div>
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-success" onclick="checkAttendance('entry')">
+                    📥 Entrada
+                </button>
+                <button class="btn btn-secondary" onclick="checkAttendance('exit')">
+                    📤 Salida
+                </button>
+            </div>
+            
+            <button class="btn" onclick="showPinModal()" style="margin-top: 10px;">
+                🔢 Usar PIN (alternativa)
+            </button>
+            
+            <div id="check-result" style="margin-top: 15px; text-align: center;"></div>
+        </div>
+        
+        <!-- REGISTER SECTION -->
+        <div id="register-section" class="section">
+            <div class="camera-container" style="height: 250px;">
+                <video id="registerVideo" autoplay playsinline muted></video>
+                <div class="face-overlay"></div>
+            </div>
+            
+            <div class="form-group">
+                <label>Nombre completo</label>
+                <input type="text" id="reg-name" placeholder="Ej: Juan Pérez">
+            </div>
+            
+            <div class="form-group">
+                <label>ID de empleado</label>
+                <input type="text" id="reg-id" placeholder="Ej: EMP001">
+            </div>
+            
+            <div class="form-group">
+                <label>PIN de 4 dígitos (alternativa)</label>
+                <input type="password" id="reg-pin" maxlength="4" placeholder="1234">
+            </div>
+            
+            <button class="btn btn-success" onclick="registerEmployee()">
+                📸 Capturar y Registrar
+            </button>
+            
+            <div id="register-status" style="margin-top: 15px; text-align: center;"></div>
+        </div>
+        
+        <!-- EMPLOYEES SECTION -->
+        <div id="employees-section" class="section">
+            <div id="employees-list">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Cargando empleados...</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- LOGS SECTION -->
+        <div id="logs-section" class="section">
+            <div style="margin-bottom: 15px;">
+                <button class="btn btn-secondary" onclick="clearLogs()">
+                    🗑️ Borrar registros
+                </button>
+            </div>
+            <div id="logs-list">
+                <p style="text-align: center; color: #888;">No hay registros</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- PIN Modal -->
+    <div id="pin-modal" class="modal">
+        <div class="modal-content">
+            <h3>Ingresa tu PIN</h3>
+            <div class="pin-display" id="pinDisplay">____</div>
+            <div class="pin-pad">
+                <button class="pin-btn" onclick="addPinDigit('1')">1</button>
+                <button class="pin-btn" onclick="addPinDigit('2')">2</button>
+                <button class="pin-btn" onclick="addPinDigit('3')">3</button>
+                <button class="pin-btn" onclick="addPinDigit('4')">4</button>
+                <button class="pin-btn" onclick="addPinDigit('5')">5</button>
+                <button class="pin-btn" onclick="addPinDigit('6')">6</button>
+                <button class="pin-btn" onclick="addPinDigit('7')">7</button>
+                <button class="pin-btn" onclick="addPinDigit('8')">8</button>
+                <button class="pin-btn" onclick="addPinDigit('9')">9</button>
+                <button class="pin-btn" onclick="clearPin()">C</button>
+                <button class="pin-btn" onclick="addPinDigit('0')">0</button>
+                <button class="pin-btn" onclick="submitPin()">✓</button>
+            </div>
+            <button class="btn btn-secondary" onclick="closePinModal()" style="margin-top: 15px;">
+                Cancelar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Database
+        const DB_EMPLOYEES = 'attendance_employees';
+        const DB_LOGS = 'attendance_logs';
+        
+        // Face API models loaded flag
+        let modelsLoaded = false;
+        let currentStream = null;
+        let detectedFace = null;
+        let currentPin = '';
+        let checkType = 'entry';
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadModels();
+            startCamera('video');
+            loadEmployees();
+            loadLogs();
+        });
+        
+        // Load Face API models
+        async function loadModels() {
+            const statusBadge = document.getElementById('statusBadge');
+            statusBadge.textContent = 'Cargando IA...';
+            
+            try {
+                await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model');
+                await faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model');
+                await faceapi.nets.faceRecognitionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model');
+                
+                modelsLoaded = true;
+                statusBadge.textContent = 'Buscando rostro...';
+                startFaceDetection();
+            } catch (err) {
+                console.error('Error loading models:', err);
+                statusBadge.textContent = 'Error cargando IA';
+                statusBadge.className = 'status-badge error';
+            }
+        }
+        
+        // Camera functions
+        async function startCamera(videoId) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: 640, height: 480 }
+                });
+                
+                const video = document.getElementById(videoId);
+                video.srcObject = stream;
+                currentStream = stream;
+            } catch (err) {
+                alert('Error accediendo a la cámara: ' + err.message);
+            }
+        }
+        
+        // Face detection
+        async function startFaceDetection() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const overlay = document.getElementById('faceOverlay');
+            const statusBadge = document.getElementById('statusBadge');
+            
+            video.addEventListener('play', () => {
+                const displaySize = { width: video.width || 640, height: video.height || 480 };
+                faceapi.matchDimensions(canvas, displaySize);
+                
+                setInterval(async () => {
+                    if (!modelsLoaded) return;
+                    
+                    const detections = await faceapi.detectAllFaces(
+                        video, 
+                        new faceapi.TinyFaceDetectorOptions()
+                    ).withFaceLandmarks().withFaceDescriptors();
+                    
+                    const resizedDetections = faceapi.resizeResults(detections, displaySize);
+                    
+                    // Clear canvas
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Draw detections
+                    faceapi.draw.drawDetections(canvas, resizedDetections);
+                    faceapi.draw.drawFaceLandmarks(canvas, resizedDetections);
+                    
+                    if (detections.length > 0) {
+                        overlay.classList.add('detected');
+                        statusBadge.textContent = '✓ Rostro detectado';
+                        statusBadge.className = 'status-badge detected';
+                        detectedFace = detections[0].descriptor;
+                    } else {
+                        overlay.classList.remove('detected');
+                        statusBadge.textContent = 'Buscando rostro...';
+                        statusBadge.className = 'status-badge scanning';
+                        detectedFace = null;
+                    }
+                }, 500);
+            });
+        }
+        
+        // Tab navigation
+        function showSection(section) {
+            // Stop camera if leaving register
+            if (section !== 'register' && document.getElementById('registerVideo')) {
+                const regVideo = document.getElementById('registerVideo');
+                if (regVideo.srcObject) {
+                    regVideo.srcObject.getTracks().forEach(t => t.stop());
+                }
+            }
+            
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            
+            document.getElementById(section + '-section').classList.add('active');
+            event.target.classList.add('active');
+            
+            // Start register camera if entering register tab
+            if (section === 'register') {
+                setTimeout(() => startCamera('registerVideo'), 100);
+            }
+        }
+        
+        // Register employee
+        async function registerEmployee() {
+            const name = document.getElementById('reg-name').value.trim();
+            const id = document.getElementById('reg-id').value.trim();
+            const pin = document.getElementById('reg-pin').value;
+            const statusDiv = document.getElementById('register-status');
+            
+            if (!name || !id) {
+                statusDiv.innerHTML = '<p style="color: #ff4444;">Completa nombre e ID</p>';
+                return;
+            }
+            
+            if (!detectedFace) {
+                statusDiv.innerHTML = '<p style="color: #ff4444;">Mira a la cámara</p>';
+                return;
+            }
+            
+            const employees = getEmployees();
+            
+            // Check if ID exists
+            if (employees[id]) {
+                statusDiv.innerHTML = '<p style="color: #ff4444;">Este ID ya existe</p>';
+                return;
+            }
+            
+            // Save employee
+            employees[id] = {
+                name: name,
+                faceDescriptor: Array.from(detectedFace),
+                pin: pin,
+                registered: new Date().toISOString()
+            };
+            
+            saveEmployees(employees);
+            
+            statusDiv.innerHTML = '<p style="color: #00ff88;">✓ Empleado registrado</p>';
+            
+            // Clear form
+            document.getElementById('reg-name').value = '';
+            document.getElementById('reg-id').value = '';
+            document.getElementById('reg-pin').value = '';
+            
+            loadEmployees();
+        }
+        
+        // Check attendance
+        async function checkAttendance(type) {
+            checkType = type;
+            const resultDiv = document.getElementById('check-result');
+            
+            if (!detectedFace) {
+                resultDiv.innerHTML = '<p style="color: #ff4444;">No se detecta rostro</p>';
+                return;
+            }
+            
+            const employees = getEmployees();
+            let matchedEmployee = null;
+            let minDistance = Infinity;
+            
+            // Compare with registered faces
+            for (const [id, emp] of Object.entries(employees)) {
+                if (emp.faceDescriptor) {
+                    const distance = faceapi.euclideanDistance(
+                        detectedFace,
+                        new Float32Array(emp.faceDescriptor)
+                    );
+                    
+                    if (distance < 0.6 && distance < minDistance) {
+                        minDistance = distance;
+                        matchedEmployee = { id, ...emp };
+                    }
+                }
+            }
+            
+            if (matchedEmployee) {
+                logAttendance(matchedEmployee, type);
+                resultDiv.innerHTML = `
+                    <p style="color: #00ff88; font-size: 1.2rem;">
+                        ✓ ${type === 'entry' ? 'Entrada' : 'Salida'} registrada
+                    </p>
+                    <p style="color: #00d4ff;">${matchedEmployee.name}</p>
+                    <p style="color: #888; font-size: 0.8rem;">${new Date().toLocaleString()}</p>
+                `;
+            } else {
+                resultDiv.innerHTML = '<p style="color: #ff4444;">Rostro no reconocido</p>';
+            }
+        }
+        
+        // PIN fallback
+        function showPinModal() {
+            currentPin = '';
+            updatePinDisplay();
+            document.getElementById('pin-modal').classList.add('active');
+        }
+        
+        function closePinModal() {
+            document.getElementById('pin-modal').classList.remove('active');
+        }
+        
+        function addPinDigit(digit) {
+            if (currentPin.length < 4) {
+                currentPin += digit;
+                updatePinDisplay();
+            }
+        }
+        
+        function clearPin() {
+            currentPin = '';
+            updatePinDisplay();
+        }
+        
+        function updatePinDisplay() {
+            const display = currentPin.padEnd(4, '_');
+            document.getElementById('pinDisplay').textContent = display;
+        }
+        
+        function submitPin() {
+            if (currentPin.length !== 4) {
+                alert('Ingresa 4 dígitos');
+                return;
+            }
+            
+            const employees = getEmployees();
+            let found = null;
+            
+            for (const [id, emp] of Object.entries(employees)) {
+                if (emp.pin === currentPin) {
+                    found = { id, ...emp };
+                    break;
+                }
+            }
+            
+            if (found) {
+                closePinModal();
+                logAttendance(found, 'entry');
+                document.getElementById('check-result').innerHTML = `
+                    <p style="color: #00ff88;">✓ Entrada registrada (PIN)</p>
+                    <p style="color: #00d4ff;">${found.name}</p>
+                `;
+            } else {
+                alert('PIN incorrecto');
+                clearPin();
+            }
+        }
+        
+        // Logging
+        function logAttendance(employee, type) {
+            const logs = getLogs();
+            logs.unshift({
+                employeeId: employee.id,
+                name: employee.name,
+                type: type,
+                timestamp: new Date().toISOString()
+            });
+            saveLogs(logs);
+            loadLogs();
+        }
+        
+        // Database functions
+        function getEmployees() {
+            const data = localStorage.getItem(DB_EMPLOYEES);
+            return data ? JSON.parse(data) : {};
+        }
+        
+        function saveEmployees(employees) {
+            localStorage.setItem(DB_EMPLOYEES, JSON.stringify(employees));
+        }
+        
+        function getLogs() {
+            const data = localStorage.getItem(DB_LOGS);
+            return data ? JSON.parse(data) : [];
+        }
+        
+        function saveLogs(logs) {
+            localStorage.setItem(DB_LOGS, JSON.stringify(logs));
+        }
+        
+        // UI updates
+        function loadEmployees() {
+            const employees = getEmployees();
+            const container = document.getElementById('employees-list');
+            
+            if (Object.keys(employees).length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #888;">No hay empleados registrados</p>';
+                return;
+            }
+            
+            let html = '';
+            for (const [id, emp] of Object.entries(employees)) {
+                html += `
+                    <div class="employee-card">
+                        <div class="employee-info">
+                            <h4>${emp.name}</h4>
+                            <p>ID: ${id}</p>
+                        </div>
+                        <div class="employee-actions">
+                            <button class="btn-icon btn-delete" onclick="deleteEmployee('${id}')">🗑️</button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        function loadLogs() {
+            const logs = getLogs();
+            const container = document.getElementById('logs-list');
+            
+            if (logs.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #888;">No hay registros</p>';
+                return;
+            }
+            
+            let html = '';
+            for (const log of logs.slice(0, 50)) {
+                const date = new Date(log.timestamp);
+                html += `
+                    <div class="log-entry ${log.type}">
+                        <span class="log-type ${log.type}">
+                            ${log.type === 'entry' ? 'ENTRADA' : 'SALIDA'}
+                        </span>
+                        <div class="log-name">${log.name}</div>
+                        <div class="log-time">${date.toLocaleDateString()} ${date.toLocaleTimeString()}</div>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        function deleteEmployee(id) {
+            if (!confirm('¿Eliminar este empleado?')) return;
+            
+            const employees = getEmployees();
+            delete employees[id];
+            saveEmployees(employees);
+            loadEmployees();
+        }
+        
+        function clearLogs() {
+            if (!confirm('¿Borrar todos los registros?')) return;
+            localStorage.removeItem(DB_LOGS);
+            loadLogs();
+        }
+        
+        // Close modal on outside click
+        document.getElementById('pin-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'pin-modal') closePinModal();
+        });
+    </script>
+</body>
+</html>
